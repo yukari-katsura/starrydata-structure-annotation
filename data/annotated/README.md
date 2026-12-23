@@ -404,7 +404,7 @@ sample, shard and CSV tables also carry:
 | `host_formula` | most-measured dopant-free Starrydata composition for this host system + prototype (`Co-Sb` -> `CoSb3`). Filled for every row |
 | `host_formula_source` | `undoped_composition`, or `dopants_removed` where every composition is doped and minor elements were stripped from the most-measured one; the latter can be off-stoichiometric |
 | `mp_formula` | Materials Project formula of `mp_id`; empty where there is no `mp_id` |
-| `mp_id_status` | how `mp_id` relates to the row; see below. Empty where the host never had an `mp_id` |
+| `mp_id_status` | how `mp_id` relates to the row; see below. Empty where the host has no `mp_id` and the row keeps the host's prototype |
 
 `mp_id` is recorded per host. Where a composition split gives a row a different
 prototype, the build compares its stoichiometry with the entries listed in
@@ -416,7 +416,7 @@ replace, and `mp_id_status` records the outcome:
 | `match` | `mp_id` belongs to the row's prototype |
 | `parent_framework` | filled skutterudites: `mp_id` is the unfilled CoSb3 framework, as the snapshot has no filled entry |
 | `prototype_suspect` | the composition fits the host's `mp_id`, so the row's *prototype* is probably wrong |
-| `no_entry` | nothing fits; `mp_id` and `spacegroup_number` are left empty |
+| `no_entry` | no entry fits, so `mp_id` is empty. `spacegroup_number` is filled only where the prototype fixes it (e.g. 204 for filled skutterudites) |
 
 `host_formula` is a representative label. In a solid solution it is one member
 of the series; use `composition` for what a given sample actually is.

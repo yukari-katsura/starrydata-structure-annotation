@@ -93,6 +93,7 @@ def mp_entry_lookup():
 # MP entry's stoichiometry. Switching to a new entry needs the tighter limit:
 # neighbouring homologues such as Sr3Ru2O7 and Sr4Ru3O10 are only 0.015 apart.
 SWITCH_TOL = 0.014
+EXACT_TOL = 0.001   # Ti5O9 and Ti6O11 are 0.004 apart
 KEEP_TOL = 0.02
 # Above this, unplaced elements are too much of the formula to guess a site for:
 # (La,Sr,Pr,Y,Sm)FeO3 would otherwise pass for Fe2O3.
@@ -117,7 +118,7 @@ def stoich_distance(site_fracs, formula):
                for e in set(site_fracs) | set(ref))
 
 
-def choose_mp_entry(key, host_mp, site_fracs, unplaced, entries, parents, mp):
+def choose_mp_entry(key, host_mp, site_fracs, unplaced, alt, mp):
     """Pick the mp_id for a row whose prototype is not its host's.
 
     site_fracs has dopants added to the element they replace; without that,
@@ -133,13 +134,17 @@ def choose_mp_entry(key, host_mp, site_fracs, unplaced, entries, parents, mp):
                                  if 0 < loose <= MAX_LOOSE]
         return min(stoich_distance(t, mp[m][0]) for t in trials)
 
-    if key in parents:
+    if key in alt['parent_framework']:
         return host_mp, 'parent_framework'
     if LARGE_CATIONS & set(unplaced) and not LARGE_CATIONS & set(site_fracs):
         return None, 'no_entry'
-    d_host = dist(host_mp)
-    best = min(((dist(m), m) for m in entries.get(key, [])), default=(9, None))
-    if best[0] <= SWITCH_TOL and best[0] < d_host:
+    d_host = dist(host_mp) if host_mp else 9
+    tol = SWITCH_TOL
+    if key in alt['exact']:
+        # An element of unknown site leaves the ratio too uncertain here.
+        tol = -1 if unplaced else EXACT_TOL
+    best = min(((dist(m), m) for m in alt['entries'].get(key, [])), default=(9, None))
+    if best[0] <= tol and best[0] < d_host:
         return best[1], 'match'
     if d_host <= KEEP_TOL:
         # The composition fits the host's entry, so the prototype is in doubt.
@@ -274,23 +279,27 @@ def main():
         spans, mp_status = bool(rec.get('spans_transition')), None
         if first.get('mp_id'):
             mp_status = 'match'
-            if first.get('prototype_id') and first['prototype_id'] != proto:
-                sites = dict(hf)
-                for d in resolved:
-                    if d['substitutes_for'] in sites:
-                        sites[d['substitutes_for']] += d['atomic_fraction']
-                new, mp_status = choose_mp_entry(
-                    f'{r.host_system}|{proto}', first['mp_id'], sites,
-                    {e: dop[e] for e in unresolved},
-                    alt['entries'], alt['parent_framework'], mp)
-                if new != first['mp_id']:
-                    # The host's space group and transition go with its mp_id.
-                    first = {'prototype_id': proto,
-                             'spacegroup_number': int(mp[new][1]) if new else None,
-                             'mp_id': new, 't_min_K': None, 't_max_K': None,
-                             'transition_K': None,
-                             'confidence': split_conf or rec['confidence']}
-                    phases, spans = [first], False
+        # A composite keeps its matrix phase's structure on purpose, so without
+        # an mp_id only rows relabelled by a composition split are revisited.
+        if (first.get('prototype_id') and first['prototype_id'] != proto
+                and (first.get('mp_id') or r.composition in splits)):
+            sites = dict(hf)
+            for d in resolved:
+                if d['substitutes_for'] in sites:
+                    sites[d['substitutes_for']] += d['atomic_fraction']
+            key = f'{r.host_system}|{proto}'
+            new, mp_status = choose_mp_entry(
+                key, first.get('mp_id'), sites,
+                {e: dop[e] for e in unresolved}, alt, mp)
+            if new is None or new != first.get('mp_id'):
+                # The host's space group and transition go with its mp_id.
+                first = {'prototype_id': proto,
+                         'spacegroup_number': (int(mp[new][1]) if new else
+                                               alt['spacegroups'].get(key)),
+                         'mp_id': new, 't_min_K': None, 't_max_K': None,
+                         'transition_K': None,
+                         'confidence': split_conf or rec['confidence']}
+                phases, spans = [first], False
         # link to a TEDesignLab feature vector where one exists
         tedl_id, tedl_match = None, None
         sg = first.get('spacegroup_number')
