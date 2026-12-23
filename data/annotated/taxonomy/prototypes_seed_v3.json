@@ -6403,7 +6403,7 @@
    "formula_archetype": "AE2 with isolated E4 tetrahedra (A = Ba, Sr; E = Si, Ge)",
    "typical_space_group": "Pnma (62)",
    "dimensionality": "0D_cluster_in_3D",
-   "structural_class": "Zintl phase",
+   "structural_class": "Zintl polyanion",
    "representative_materials": [
     "BaSi2",
     "BaGe2",
@@ -6437,7 +6437,7 @@
    "formula_archetype": "A[M(HCOO)3] with A an organic cation and M a divalent transition metal",
    "typical_space_group": "Pnma (62) for the guanidinium members; R-3c (167) and P6_322 (182) for other A cations",
    "dimensionality": "3D_framework",
-   "structural_class": "molecular / framework organic",
+   "structural_class": "molecular / organic",
    "representative_materials": [
     "[C(NH2)3]Cu(HCOO)3",
     "[C(NH2)3]Zn(HCOO)3",
@@ -6471,7 +6471,7 @@
    "formula_archetype": "A2MPn2 (A = Yb, Eu, Ca, Sr; M = Cd, Zn, Mn; Pn = Sb, Bi)",
    "typical_space_group": null,
    "dimensionality": "layered",
-   "structural_class": "Zintl phase",
+   "structural_class": "Zintl polyanion",
    "representative_materials": [
     "Yb2CdSb2",
     "Eu2CdSb2",
@@ -6505,7 +6505,7 @@
    "formula_archetype": "M3X4 and AB2X4 with alternate-layer cation vacancy ordering",
    "typical_space_group": "C2/m (12), also set as I2/m",
    "dimensionality": "layered",
-   "structural_class": "close-packed chalcogenide",
+   "structural_class": "close-packed intermetallic",
    "representative_materials": [
     "Cr3S4",
     "NiCr2S4",
