@@ -1,0 +1,21 @@
+{
+ "description": "MP entries for prototypes that differ from their host's own mp_id. build_annotated_samples.py picks among them by stoichiometry. Space groups and formulas are read from df_structure_refs.parquet.",
+ "entries": {
+  "O-Sr-Ti|ruddlesden_popper": ["mp-5532", "mp-3349", "mp-31213"],
+  "Ca-Mn-O|ruddlesden_popper": ["mp-19050", "mp-19042", "mp-622174"],
+  "Ir-O-Sr|ruddlesden_popper": ["mp-4998"],
+  "O-Ru-Sr|ruddlesden_popper": ["mp-4596", "mp-5868"],
+  "La-Ni-O|ruddlesden_popper": ["mp-25091"],
+  "Cu-La-O|perovskite": ["mp-3474"],
+  "Fe-O|corundum": ["mp-24972"],
+  "Bi-Te|homologous_tetradymite": ["mp-23224", "mp-28229"],
+  "Cu-S-Sb|famatinite": ["mp-5702"],
+  "Cu-Sb-Se|skinnerite_cu3sbse3": ["mp-29476"],
+  "Fe-Si|b20_fesi": ["mp-871"],
+  "In-Se|layered_in2se3": ["mp-22691"],
+  "Ni-Sn-Ti|full_heusler": ["mp-3740"],
+  "Se-Sn|cdi2_1t": ["mp-665"],
+  "S-Sn|cdi2_1t": ["mp-1170"]
+ },
+ "parent_framework": ["Co-Sb|filled_skutterudite"]
+}

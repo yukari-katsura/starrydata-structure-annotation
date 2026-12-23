@@ -72,6 +72,125 @@ def resolve_dopants(rec, dopant_fracs, host_fracs):
     return out, unresolved
 
 
+_PLAIN = re.compile(r'(?:[A-Z][a-z]?\d*\.?\d*)+')
+_TOKEN = re.compile(r'([A-Z][a-z]?)(\d*\.?\d*)')
+
+
+def mp_entry_lookup():
+    """mp_id -> (Materials Project formula, space group number), from the tracked reference index.
+
+    Read from df_structure_refs.parquet rather than the raw MP snapshot, which
+    is not redistributed, so the build still runs without it.
+    """
+    rf = pd.read_parquet(ANN + 'input/df_structure_refs.parquet',
+                         columns=['source', 'mp_id', 'formula_raw',
+                                  'spacegroup_number'])
+    rf = rf[(rf.source != 'tedesignlab') & rf.mp_id.notna()]
+    return {r.mp_id: (r.formula_raw, r.spacegroup_number) for r in rf.itertuples()}
+
+
+# Largest atomic-fraction difference at which a composition still counts as an
+# MP entry's stoichiometry. Switching to a new entry needs the tighter limit:
+# neighbouring homologues such as Sr3Ru2O7 and Sr4Ru3O10 are only 0.015 apart.
+SWITCH_TOL = 0.014
+KEEP_TOL = 0.02
+# Above this, unplaced elements are too much of the formula to guess a site for:
+# (La,Sr,Pr,Y,Sm)FeO3 would otherwise pass for Fe2O3.
+MAX_LOOSE = 0.08
+# Too large for a transition-metal or metalloid site. BaFe12O19 has nearly the
+# Fe:O ratio of Fe2O3, so the ratio alone cannot rule hematite out.
+LARGE_CATIONS = set('Na K Rb Cs Ca Sr Ba Y La Ce Pr Nd Sm Eu Gd Tb Dy Ho Er Tm '
+                    'Yb Lu Pb'.split())
+
+
+def stoich_distance(site_fracs, formula):
+    """Largest atomic-fraction difference between a composition and a formula."""
+    ref = {}
+    # expand groups such as Zn(FeO2)2
+    flat = re.sub(r'\(([^()]*)\)(\d*)', lambda m: ''.join(
+        f'{e}{float(n or 1) * float(m.group(2) or 1):g}'
+        for e, n in _TOKEN.findall(m.group(1))), formula)
+    for el, n in _TOKEN.findall(flat):
+        ref[el] = ref.get(el, 0.0) + float(n or 1)
+    a, b = sum(site_fracs.values()), sum(ref.values())
+    return max(abs(site_fracs.get(e, 0) / a - ref.get(e, 0) / b)
+               for e in set(site_fracs) | set(ref))
+
+
+def choose_mp_entry(key, host_mp, site_fracs, unplaced, entries, parents, mp):
+    """Pick the mp_id for a row whose prototype is not its host's.
+
+    site_fracs has dopants added to the element they replace; without that,
+    SrTi0.8Nb0.2O3 looks Ti-poor. unplaced holds elements with no
+    recorded site; their total is tried on each site in turn, and left out.
+    Returns (mp_id, status).
+    """
+    loose = sum(unplaced.values())
+
+    def dist(m):
+        trials = [site_fracs] + [dict(site_fracs, **{e: x + loose})
+                                 for e, x in site_fracs.items()
+                                 if 0 < loose <= MAX_LOOSE]
+        return min(stoich_distance(t, mp[m][0]) for t in trials)
+
+    if key in parents:
+        return host_mp, 'parent_framework'
+    if LARGE_CATIONS & set(unplaced) and not LARGE_CATIONS & set(site_fracs):
+        return None, 'no_entry'
+    d_host = dist(host_mp)
+    best = min(((dist(m), m) for m in entries.get(key, [])), default=(9, None))
+    if best[0] <= SWITCH_TOL and best[0] < d_host:
+        return best[1], 'match'
+    if d_host <= KEEP_TOL:
+        # The composition fits the host's entry, so the prototype is in doubt.
+        return host_mp, 'prototype_suspect'
+    return None, 'no_entry'
+
+
+def strip_dopants(formula, dopants):
+    """Drop minor elements, snapping amounts within 5% of an integer to it."""
+    out = ''
+    for el, amt in _TOKEN.findall(formula):
+        if el in dopants:
+            continue
+        x = float(amt) if amt not in ('', '.') else 1.0
+        if round(x) >= 1 and abs(x - round(x)) <= 0.05 * round(x):
+            x = round(x)
+        out += el + ('' if x == 1 else f'{x:g}')
+    return out
+
+
+def add_host_formulas(dfc, comp):
+    """Give each (host_system, prototype_id) group a readable formula.
+
+    host_system is an element list, which does not say what the material is.
+    The formula is the most-measured dopant-free composition in the group, as
+    the literature writes it. Groups where every composition is doped use the
+    most-measured one with its dopants removed. It is a representative label:
+    in a solid solution it is one member, not each sample's own composition.
+    """
+    dop = {r.composition: set(json.loads(r.dopant_fracs)) if r.dopant_fracs else set()
+           for r in comp.itertuples()}
+    label = {}
+    order = dfc.sort_values(['n_samples', 'composition'], ascending=[False, True],
+                            kind='stable')
+    for key, g in order.groupby(['host_system', 'prototype_id']):
+        els = set(key[0].split('-'))
+        free = [r for r in g.itertuples() if not dop[r.composition]]
+        r = free[0] if free else next(g.itertuples())
+        plain = (_PLAIN.fullmatch(r.composition)
+                 and {e for e, _ in _TOKEN.findall(r.composition)}
+                 == els | dop[r.composition])
+        f = r.composition if plain else r.reduced_formula
+        label[key] = ((f, 'undoped_composition') if free else
+                      (strip_dopants(f, dop[r.composition]), 'dopants_removed'))
+    got = [label[k] for k in zip(dfc.host_system, dfc.prototype_id)]
+    at = dfc.columns.get_loc('host_system') + 1
+    dfc.insert(at, 'host_formula', [f for f, _ in got])
+    dfc.insert(at + 1, 'host_formula_source', [src for _, src in got])
+    return dfc
+
+
 def tedl_lookup():
     """(reduced_formula, spacegroup) -> tedl_id, and a formula-only fallback.
 
@@ -135,6 +254,8 @@ def main():
     comp = comp_all[comp_all.host_system.isin(led)].copy()
     print(f'Compositions under an annotated host: {len(comp)} / 27456')
 
+    mp = mp_entry_lookup()
+    alt = json.load(open(ANN + 'annotations/prototype_mp_entries.json'))
     rows = []
     for r in comp.itertuples():
         rec = led[r.host_system]
@@ -150,6 +271,26 @@ def main():
         split_conf, split_rule, cpa_id, det_at = None, None, None, None
         if r.composition in splits:
             proto, split_conf, split_rule, cpa_id, det_at = splits[r.composition]
+        spans, mp_status = bool(rec.get('spans_transition')), None
+        if first.get('mp_id'):
+            mp_status = 'match'
+            if first.get('prototype_id') and first['prototype_id'] != proto:
+                sites = dict(hf)
+                for d in resolved:
+                    if d['substitutes_for'] in sites:
+                        sites[d['substitutes_for']] += d['atomic_fraction']
+                new, mp_status = choose_mp_entry(
+                    f'{r.host_system}|{proto}', first['mp_id'], sites,
+                    {e: dop[e] for e in unresolved},
+                    alt['entries'], alt['parent_framework'], mp)
+                if new != first['mp_id']:
+                    # The host's space group and transition go with its mp_id.
+                    first = {'prototype_id': proto,
+                             'spacegroup_number': int(mp[new][1]) if new else None,
+                             'mp_id': new, 't_min_K': None, 't_max_K': None,
+                             'transition_K': None,
+                             'confidence': split_conf or rec['confidence']}
+                    phases, spans = [first], False
         # link to a TEDesignLab feature vector where one exists
         tedl_id, tedl_match = None, None
         sg = first.get('spacegroup_number')
@@ -174,6 +315,8 @@ def main():
             # Lowest-temperature phase: what the sample is at room temperature.
             'spacegroup_number': first.get('spacegroup_number'),
             'mp_id': first.get('mp_id'),
+            'mp_formula': mp[first['mp_id']][0] if first.get('mp_id') else None,
+            'mp_id_status': mp_status,
             'confidence': split_conf or rec['confidence'],
             'split_rule': split_rule,
             # which record actually decided this sample's structure
@@ -184,7 +327,7 @@ def main():
             # the composition-level prototype is provisional until split.
             'needs_composition_split': bool(rec.get('is_mixed')) and r.composition not in splits,
             'alt_prototype_ids': ','.join(rec.get('alt_prototype_ids') or []),
-            'spans_transition': bool(rec.get('spans_transition')),
+            'spans_transition': spans,
             'n_phases': len(phases),
             'phases_json': json.dumps(phases) if phases else None,
             'n_dopants': len(resolved),
@@ -201,7 +344,7 @@ def main():
             'form': getattr(r, 'form', None),
             'chunk': rec.get('chunk'),
         })
-    dfc = pd.DataFrame(rows)
+    dfc = add_host_formulas(pd.DataFrame(rows), comp)
     dfc.to_parquet(ANN + 'df_annotated_compositions.parquet', index=False, engine='pyarrow')
     n_t = int(dfc.tedl_id.notna().sum())
     n_ex = int((dfc.tedl_match == 'host+spacegroup').sum())
