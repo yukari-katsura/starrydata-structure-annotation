@@ -325,6 +325,11 @@ def main():
             'prototype_id': proto,
             'prototype_name': tax.get(proto, {}).get('display_name', proto),
             'structural_class': tax.get(proto, {}).get('structural_class'),
+            'structural_subclass': tax.get(proto, {}).get('structural_subclass'),
+            # Properties of the prototype, on axes independent of its geometry.
+            # A null aperiodic means not reviewed, not "periodic".
+            'zintl': tax.get(proto, {}).get('zintl'),
+            'aperiodic': tax.get(proto, {}).get('aperiodic'),
             # Lowest-temperature phase: what the sample is at room temperature.
             'spacegroup_number': first.get('spacegroup_number'),
             'mp_id': first.get('mp_id'),
@@ -390,6 +395,7 @@ def main():
                 'composition': r.composition, 'reduced_formula': r.reduced_formula,
                 'host_system': r.host_system, 'prototype_id': None,
                 'prototype_name': None, 'structural_class': None,
+                'structural_subclass': None, 'zintl': None, 'aperiodic': None,
                 'spacegroup_number': b['spacegroup_number'], 'mp_id': b['mp_id'],
                 'tedl_id': b['tedl_id'], 'tedl_match': b['tedl_match'],
                 'confidence': None, 'record_type': 'reference_only',

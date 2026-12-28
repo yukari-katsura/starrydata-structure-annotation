@@ -33,8 +33,9 @@ reason about a dopant site from "Telluride".
 | `data/dict/thermoelectric_structure_ontology_v0.2.json` | 51 | assignment epistemics, the field vocabulary, and 13 prototypes v2 missed (inverse/quaternary Heusler, filled skutterudite split, clathrate type VIII, Zintl 3-1-3, Mn5Si3, hollandite, fresnoite, langasite, langatate, a-IGZO, Chevrel, unresolved-crystalline) |
 
 All 51 v0.2 structures are carried into v3; 38 entries merge both lineages, and
-each records its sources in `merged_from`. Rebuild with
-`python scripts/merge_taxonomy_v3.py`.
+each records its sources in `merged_from`. The merge was made by
+`scripts/merge_taxonomy_v3.py`. Do not run it again: the seed file has been
+edited since, and the script would overwrite those edits.
 
 **Both lineages are LLM-generated** — v0.2 was drafted in discussion with ChatGPT,
 v2 by surveying the data with Claude. Where they agree that is a weak check, not
@@ -281,7 +282,8 @@ python scripts/check_annotations.py --chunk 3  # one chunk
 
 This checks the ledger (every host system exists, every prototype id is defined,
 nothing is duplicated, required fields present) *and* the taxonomy itself (every
-`discriminate_from` target resolves, every `structural_class` is declared, every
+`discriminate_from` target resolves, every
+`structural_class` and `structural_subclass` pair is declared, every
 `example_host_systems` key exists in the input table). It exits non-zero on any
 problem.
 
@@ -417,6 +419,21 @@ replace, and `mp_id_status` records the outcome:
 | `parent_framework` | filled skutterudites: `mp_id` is the unfilled CoSb3 framework, as the snapshot has no filled entry |
 | `prototype_suspect` | the composition fits the host's `mp_id`, so the row's *prototype* is probably wrong |
 | `no_entry` | no entry fits, so `mp_id` is empty. `spacegroup_number` is filled only where the prototype fixes it (e.g. 204 for filled skutterudites) |
+
+**Structural classes.** These columns come from the prototype, so every sample
+of a prototype has the same values:
+
+| column | meaning |
+|---|---|
+| `structural_class` | one of 14 top categories, by geometry (`Rocksalt type`, `Layered`, `Heusler`, ...). Empty only for unresolved structures |
+| `structural_subclass` | finer group within the class, e.g. `van der Waals layers`, `charged layers` or `misfit layers` under `Layered` |
+| `zintl` | `yes`, `debated`, `varies` or `no`; empty where not judged (unresolved structures and mixed-phase or amorphous prototypes). A bonding and electron-count property, so it is separate from the class: Mg3Sb2 is `Layered` and `yes` |
+| `aperiodic` | `yes` or `varies` for misfit, chimney-ladder and quasicrystal prototypes. **Empty means not reviewed**, not periodic |
+
+The allowed values are listed in `prototypes_seed_v3.json`. Each prototype also
+has a `class_certainty` (high, medium, low) and, where useful, a `class_note`.
+The classes were assigned by an LLM from general knowledge and have not been
+checked against references.
 
 `host_formula` is a representative label. In a solid solution it is one member
 of the series; use `composition` for what a given sample actually is.

@@ -66,25 +66,34 @@ def main():
     seed = tax['prototypes']
     seed_ids = {p['id'] for p in seed}
     tax_errors = []
-    classes = set(tax.get('structural_classes', []))
+    classes = tax['structural_classes']     # {class: [subclasses]}
+
+    def check_class(p, kind):
+        c, s = p.get('structural_class'), p.get('structural_subclass')
+        if c is None and s is None and p['id'].startswith('unresolved'):
+            return
+        if c not in classes:
+            tax_errors.append(f'{kind} "{p["id"]}": unknown structural_class "{c}"')
+        elif s not in classes[c]:
+            tax_errors.append(f'{kind} "{p["id"]}": structural_subclass "{s}" '
+                              f'is not listed under "{c}"')
+        for k in ('zintl', 'aperiodic'):
+            if p.get(k) is not None and p[k] not in tax[f'{k}_values']:
+                tax_errors.append(f'{kind} "{p["id"]}": unknown {k} value "{p[k]}"')
+
     for p in seed:
         for k in (p.get('discriminate_from') or {}):
             if k not in seed_ids:
                 tax_errors.append(f'prototype "{p["id"]}": discriminate_from '
                                   f'references undefined id "{k}"')
-        c = p.get('structural_class')
-        if c and c not in classes:
-            tax_errors.append(f'prototype "{p["id"]}": unknown structural_class "{c}"')
+        check_class(p, 'prototype')
         for hs in (p.get('example_host_systems') or []):
             if hs not in known_hosts:
                 tax_errors.append(f'prototype "{p["id"]}": example_host_system '
                                   f'"{hs}" is not in the input table')
     proposed = [r for _, r in read_jsonl(PROPOSED) if 'id' in r]
     for p in proposed:
-        c = p.get('structural_class')
-        if c not in classes:
-            tax_errors.append(f'proposed prototype "{p["id"]}": unknown '
-                              f'structural_class "{c}"')
+        check_class(p, 'proposed prototype')
     proposed_ids = {r['id'] for r in proposed}
     valid_ids = seed_ids | proposed_ids
 
