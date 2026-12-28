@@ -55,6 +55,50 @@ def has(f, els):
     return any(f.get(e, 0.0) > 0 for e in els)
 
 
+# Cations too large for an octahedral or tetrahedral site, and the anions.
+# Everything else in an oxide is counted as a small (B-site) cation.
+LARGE = set('Na K Rb Cs Ca Sr Ba Y La Ce Pr Nd Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Bi Pb'.split())
+ANIONS = set('O F Cl Br I N C H S Se Te'.split())
+
+
+def sites(f):
+    """(large cations, small cations, oxygen) summed over every element.
+
+    Counting only the host's own elements misreads substitution: SrTi0.8Nb0.2O3
+    has Sr:Ti = 1.25, which looks like an extra SrO layer until Nb is counted.
+    """
+    a = sum(x for e, x in f.items() if e in LARGE)
+    b = sum(x for e, x in f.items() if e not in LARGE and e not in ANIONS)
+    return a, b, f.get('O', 0.0)
+
+
+def a_rich(f):
+    """True when an oxide has more A cations than a perovskite can hold.
+
+    A:B alone is not enough, since a rare earth may sit on either site. The
+    cation:oxygen total does not depend on that choice: 0.667 for ABO3, 0.70 for
+    A4B3O10, 0.75 for A2BO4. Far above A:B = 1 the oxygen check is skipped.
+    """
+    a, b, o = sites(f)
+    if b <= 0 or o <= 0:
+        return False
+    return a / b >= 1.45 or (a / b > 1.15 and (a + b) / o > 0.68)
+
+
+def a_to_b(f):
+    a, b, _ = sites(f)
+    return a / b if b > 0 else 0
+
+
+def a_to_fe(f):
+    return sites(f)[0] / f['Fe'] if f.get('Fe') else 0
+
+
+def anions_per_cation(f):
+    a, b, o = sites(f)
+    return (o + f.get('F', 0.0)) / (a + b) if a + b > 0 else 0
+
+
 # host -> (rules, fallback). Each rule is (predicate, prototype_id, confidence).
 # The comment on each rule is the chemistry it encodes.
 RULES = {
@@ -71,33 +115,33 @@ RULES = {
     # than in Ca3Co4O9 and the Ca-Co-O threshold does not transfer here.
     'Bi-Ca-Co-O': ([], ('misfit_cobaltite', 'high')),
     # A:B > 1 means an extra AO rocksalt layer -- Ruddlesden-Popper
-    'O-Sr-Ti': ([(lambda f: (ratio(f, 'Sr', 'Ti') or 0) > 1.15, 'ruddlesden_popper', 'high')],
+    'O-Sr-Ti': ([(lambda f: a_rich(f), 'ruddlesden_popper', 'high')],
                 ('perovskite', 'high')),
-    'Ca-Mn-O': ([(lambda f: (ratio(f, 'Ca', 'Mn') or 0) > 1.15, 'ruddlesden_popper', 'high'),
-                 (lambda f: (ratio(f, 'Ca', 'Mn') or 0) < 0.75, 'unresolved_crystalline', 'low')],
+    'Ca-Mn-O': ([(lambda f: a_rich(f), 'ruddlesden_popper', 'high'),
+                 (lambda f: a_to_b(f) < 0.75, 'unresolved_crystalline', 'low')],
                 ('perovskite', 'high')),
-    'La-Mn-O-Sr': ([(lambda f: (ratio(f, ['La', 'Sr'], 'Mn') or 0) > 1.15,
+    'La-Mn-O-Sr': ([(lambda f: a_rich(f),
                      'ruddlesden_popper', 'high')], ('perovskite', 'high')),
-    'O-Ru-Sr': ([(lambda f: (ratio(f, 'Sr', 'Ru') or 0) > 1.15, 'ruddlesden_popper', 'high')],
+    'O-Ru-Sr': ([(lambda f: a_rich(f), 'ruddlesden_popper', 'high')],
                 ('perovskite', 'high')),
-    'Cu-La-O': ([(lambda f: (ratio(f, ['La', 'Sr', 'Ba', 'Nd'], 'Cu') or 0) >= 1.5,
+    'Cu-La-O': ([(lambda f: a_to_b(f) >= 1.5,
                   'ruddlesden_popper', 'high')], ('perovskite', 'medium')),
-    'Nd-Ni-O': ([(lambda f: (ratio(f, 'Nd', 'Ni') or 0) >= 1.5, 'ruddlesden_popper', 'high')],
+    'Nd-Ni-O': ([(lambda f: a_to_b(f) >= 1.5, 'ruddlesden_popper', 'high')],
                 ('perovskite', 'high')),
-    'La-Ni-O': ([(lambda f: (ratio(f, 'La', 'Ni') or 0) >= 1.5, 'ruddlesden_popper', 'high')],
+    'La-Ni-O': ([(lambda f: a_to_b(f) >= 1.5, 'ruddlesden_popper', 'high')],
                 ('perovskite', 'high')),
-    'Fe-O-Sr': ([(lambda f: (ratio(f, 'Sr', 'Fe') or 0) > 1.15, 'ruddlesden_popper', 'high'),
+    'Fe-O-Sr': ([(lambda f: a_rich(f), 'ruddlesden_popper', 'high'),
                  (lambda f: (ratio(f, 'O', ['Sr', 'Fe']) or 9) < 1.4, 'brownmillerite', 'medium')],
                 ('perovskite', 'high')),
-    'Ir-O-Sr': ([(lambda f: (ratio(f, 'Sr', 'Ir') or 0) > 1.15, 'ruddlesden_popper', 'high')],
+    'Ir-O-Sr': ([(lambda f: a_rich(f), 'ruddlesden_popper', 'high')],
                 ('perovskite', 'medium')),
     'Ba-Fe-O': ([(lambda f: (ratio(f, 'O', ['Ba', 'Fe']) or 9) < 1.4, 'brownmillerite', 'medium')],
                 ('perovskite', 'high')),
-    'Co-O-Sr': ([(lambda f: (ratio(f, 'Sr', 'Co') or 0) >= 1.15, 'ca3co2o6_chain', 'medium'),
+    'Co-O-Sr': ([(lambda f: a_rich(f), 'ca3co2o6_chain', 'medium'),
                  (lambda f: (ratio(f, 'O', ['Sr', 'Co']) or 9) < 1.4, 'brownmillerite', 'medium')],
                 ('perovskite', 'high')),
     # A2B3 is tetradymite; richer in the metal means a homologue
-    'Bi-Te': ([(lambda f: (ratio(f, 'Bi', 'Te') or 0) > 0.75, 'homologous_tetradymite', 'high')],
+    'Bi-Te': ([(lambda f: (ratio(f, 'Bi', ['Te', 'Se', 'S']) or 0) > 0.75, 'homologous_tetradymite', 'high')],
               ('tetradymite', 'high')),
     'Bi-Se': ([(lambda f: (ratio(f, 'Bi', 'Se') or 0) > 0.75, 'homologous_tetradymite', 'high')],
               ('tetradymite', 'high')),
@@ -117,7 +161,11 @@ RULES = {
              ('layered_ges', 'high')),
     'In-Se': ([(lambda f: (ratio(f, 'In', 'Se') or 0) >= 1.15, 'in4se3', 'high')],
               ('layered_in2se3', 'high')),
-    'Fe-O': ([(lambda f: (ratio(f, 'O', 'Fe') or 0) >= 1.45, 'corundum', 'high')],
+    # Hexaferrites (BaFe12O19) and RFeO3 share Fe2O3's cation:oxygen ratio, so
+    # they have to be recognised by their large cation first.
+    'Fe-O': ([(lambda f: 0.8 <= a_to_b(f) <= 1.2, 'perovskite', 'medium'),
+              (lambda f: 0.05 <= a_to_fe(f) <= 0.2, 'hexaferrite', 'high'),
+              (lambda f: anions_per_cation(f) >= 1.45, 'corundum', 'high')],
              ('spinel', 'high')),
     # Ge-rich chalcogenide glass, GST homologue, or plain GeTe
     'Ge-Te': ([(lambda f: (ratio(f, 'Te', 'Ge') or 0) >= 2.0, 'amorphous', 'medium'),
@@ -139,7 +187,7 @@ RULES = {
               (lambda f: (ratio(f, 'O', 'Mo') or 0) <= 2.1, 'rutile', 'high')],
              ('magneli_phase', 'medium')),
     # tetrahedrite Cu12Sb4S13 (S/Sb 3.25) vs famatinite Cu3SbS4 (4)
-    'Cu-S-Sb': ([(lambda f: (ratio(f, 'S', 'Sb') or 0) >= 3.7, 'famatinite', 'high')],
+    'Cu-S-Sb': ([(lambda f: (ratio(f, 'S', ['Sb', 'As', 'Bi', 'Te']) or 0) >= 3.7, 'famatinite', 'high')],
                 ('tetrahedrite', 'high')),
     'Cu-Sb-Se': ([(lambda f: (ratio(f, 'Se', 'Sb') or 0) >= 3.5, 'famatinite', 'high'),
                   (lambda f: (ratio(f, 'Se', 'Sb') or 0) < 2.5, 'unresolved_crystalline', 'low')],

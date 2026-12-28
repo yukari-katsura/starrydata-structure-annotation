@@ -1,0 +1,133 @@
+{
+ "description": "MP entries and space groups for prototypes that differ from their host's own. build_annotated_samples.py picks among entries by stoichiometry; formulas and space groups of entries are read from df_structure_refs.parquet. Keys in exact need a near-exact composition, because neighbouring phases are very close. spacegroups is the fallback where no entry fits but the prototype fixes the space group.",
+ "entries": {
+  "O-Sr-Ti|ruddlesden_popper": [
+   "mp-5532",
+   "mp-3349",
+   "mp-31213"
+  ],
+  "Ca-Mn-O|ruddlesden_popper": [
+   "mp-19050",
+   "mp-19042",
+   "mp-622174"
+  ],
+  "Ir-O-Sr|ruddlesden_popper": [
+   "mp-4998"
+  ],
+  "O-Ru-Sr|ruddlesden_popper": [
+   "mp-4596",
+   "mp-5868"
+  ],
+  "La-Ni-O|ruddlesden_popper": [
+   "mp-25091"
+  ],
+  "Cu-La-O|perovskite": [
+   "mp-3474"
+  ],
+  "Fe-O|corundum": [
+   "mp-24972"
+  ],
+  "Bi-Te|homologous_tetradymite": [
+   "mp-23224",
+   "mp-28229"
+  ],
+  "Cu-S-Sb|famatinite": [
+   "mp-5702"
+  ],
+  "Cu-Sb-Se|skinnerite_cu3sbse3": [
+   "mp-29476"
+  ],
+  "Fe-Si|b20_fesi": [
+   "mp-871"
+  ],
+  "In-Se|layered_in2se3": [
+   "mp-22691"
+  ],
+  "Ni-Sn-Ti|full_heusler": [
+   "mp-3740"
+  ],
+  "Se-Sn|cdi2_1t": [
+   "mp-665"
+  ],
+  "S-Sn|cdi2_1t": [
+   "mp-1170"
+  ],
+  "Sb-Zn|znsb_cdsb": [
+   "mp-753"
+  ],
+  "O-Ti|corundum": [
+   "mp-458"
+  ],
+  "O-Ti|rocksalt_oxide": [
+   "mp-2664"
+  ],
+  "O-Ti|magneli_phase": [
+   "mp-12205",
+   "mp-1147",
+   "mp-748",
+   "mp-680568",
+   "mp-27273"
+  ],
+  "O-V|corundum": [
+   "mp-18937"
+  ],
+  "O-V|magneli_phase": [
+   "mp-622497"
+  ],
+  "Co-O-Sr|ca3co2o6_chain": [
+   "mp-19235",
+   "mp-704141"
+  ],
+  "Co-O-Sr|brownmillerite": [
+   "mp-644893"
+  ],
+  "Fe-O-Sr|brownmillerite": [
+   "mp-616640"
+  ],
+  "Fe-O-Sr|ruddlesden_popper": [
+   "mp-18820"
+  ],
+  "Ba-Fe-O|brownmillerite": [
+   "mp-1196071"
+  ],
+  "Nd-Ni-O|ruddlesden_popper": [
+   "mp-18737"
+  ],
+  "Bi-Se|homologous_tetradymite": [
+   "mp-27902",
+   "mp-680214"
+  ],
+  "Cu-O|cuprite": [
+   "mp-361"
+  ],
+  "Fe-Se|marcasite": [
+   "mp-760"
+  ]
+ },
+ "parent_framework": [
+  "Co-Sb|filled_skutterudite"
+ ],
+ "exact": [
+  "O-Ti|magneli_phase",
+  "O-V|magneli_phase",
+  "Co-O-Sr|ca3co2o6_chain",
+  "Co-O-Sr|brownmillerite",
+  "Fe-O-Sr|brownmillerite",
+  "Ba-Fe-O|brownmillerite"
+ ],
+ "spacegroups": {
+  "Fe-Sb|filled_skutterudite": 204,
+  "Sb-Zn|znsb_cdsb": 61,
+  "La-Mn-O-Sr|ruddlesden_popper": 139,
+  "O-Ti|rocksalt_oxide": 225,
+  "O-Ti|corundum": 167,
+  "O-V|corundum": 167,
+  "O-V|magneli_phase": 2,
+  "Cu-O|cuprite": 224,
+  "C|diamond_cubic": 227,
+  "C|fulleride_a3c60": 225,
+  "Cu-Fe-O|spinel": 227,
+  "Sb-Yb-Zn|zintl_9_4_9": 55,
+  "Fe-O|hexaferrite": 194
+ }
+}

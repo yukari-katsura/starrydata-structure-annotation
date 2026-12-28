@@ -33,8 +33,9 @@ reason about a dopant site from "Telluride".
 | `data/dict/thermoelectric_structure_ontology_v0.2.json` | 51 | assignment epistemics, the field vocabulary, and 13 prototypes v2 missed (inverse/quaternary Heusler, filled skutterudite split, clathrate type VIII, Zintl 3-1-3, Mn5Si3, hollandite, fresnoite, langasite, langatate, a-IGZO, Chevrel, unresolved-crystalline) |
 
 All 51 v0.2 structures are carried into v3; 38 entries merge both lineages, and
-each records its sources in `merged_from`. Rebuild with
-`python scripts/merge_taxonomy_v3.py`.
+each records its sources in `merged_from`. The merge was made by
+`scripts/merge_taxonomy_v3.py`. Do not run it again: the seed file has been
+edited since, and the script would overwrite those edits.
 
 **Both lineages are LLM-generated** — v0.2 was drafted in discussion with ChatGPT,
 v2 by surveying the data with Claude. Where they agree that is a weak check, not
@@ -129,9 +130,9 @@ about 6% of digitised curves contain points below 10 K, including negative
 temperatures, which would otherwise make every range start at zero and hide
 which transitions are genuinely crossed.
 
-Current result: across 313 host systems that have both a seed hypothesis and an
+Current result: across 314 host systems that have both a seed hypothesis and an
 ICSD-backed space group, the prototype's space group is **present among the
-measured set for 82%**, and is the **best-attested one for 63%**. The 55
+measured set for 82%**, and is the **best-attested one for 62%**. The 55
 disagreements are listed in `validation/taxonomy_vs_references.md` for review.
 
 Read them carefully. A reference describes which phases exist in a chemistry, not
@@ -281,7 +282,8 @@ python scripts/check_annotations.py --chunk 3  # one chunk
 
 This checks the ledger (every host system exists, every prototype id is defined,
 nothing is duplicated, required fields present) *and* the taxonomy itself (every
-`discriminate_from` target resolves, every `structural_class` is declared, every
+`discriminate_from` target resolves, every
+`structural_class` and `structural_subclass` pair is declared, every
 `example_host_systems` key exists in the input table). It exits non-zero on any
 problem.
 
@@ -396,6 +398,46 @@ say when something was left behind, and the full export keeps everything.
 
 ### Identifiers, and what a host system is not
 
+**Readable formulas.** `host_system` is only an element list, so the composition,
+sample, shard and CSV tables also carry:
+
+| column | meaning |
+|---|---|
+| `host_formula` | most-measured dopant-free Starrydata composition for this host system + prototype (`Co-Sb` -> `CoSb3`). Filled for every row |
+| `host_formula_source` | `undoped_composition`, or `dopants_removed` where every composition is doped and minor elements were stripped from the most-measured one; the latter can be off-stoichiometric |
+| `mp_formula` | Materials Project formula of `mp_id`; empty where there is no `mp_id` |
+| `mp_id_status` | how `mp_id` relates to the row; see below. Empty where the host has no `mp_id` and the row keeps the host's prototype |
+
+`mp_id` is recorded per host. Where a composition split gives a row a different
+prototype, the build compares its stoichiometry with the entries listed in
+`annotations/prototype_mp_entries.json`, counting dopants on the site they
+replace, and `mp_id_status` records the outcome:
+
+| status | meaning |
+|---|---|
+| `match` | `mp_id` belongs to the row's prototype |
+| `parent_framework` | filled skutterudites: `mp_id` is the unfilled CoSb3 framework, as the snapshot has no filled entry |
+| `prototype_suspect` | the composition fits the host's `mp_id`, so the row's *prototype* is probably wrong |
+| `no_entry` | no entry fits, so `mp_id` is empty. `spacegroup_number` is filled only where the prototype fixes it (e.g. 204 for filled skutterudites) |
+
+**Structural classes.** These columns come from the prototype, so every sample
+of a prototype has the same values:
+
+| column | meaning |
+|---|---|
+| `structural_class` | one of 14 top categories, by geometry (`Rocksalt type`, `Layered`, `Heusler`, ...). Empty only for unresolved structures |
+| `structural_subclass` | finer group within the class, e.g. `van der Waals layers`, `charged layers` or `misfit layers` under `Layered` |
+| `zintl` | `yes`, `debated`, `varies` or `no`; empty where not judged (unresolved structures and mixed-phase or amorphous prototypes). A bonding and electron-count property, so it is separate from the class: Mg3Sb2 is `Layered` and `yes` |
+| `aperiodic` | `yes` or `varies` for misfit, chimney-ladder and quasicrystal prototypes. **Empty means not reviewed**, not periodic |
+
+The allowed values are listed in `prototypes_seed_v3.json`. Each prototype also
+has a `class_certainty` (high, medium, low) and, where useful, a `class_note`.
+The classes were assigned by an LLM from general knowledge and have not been
+checked against references.
+
+`host_formula` is a representative label. In a solid solution it is one member
+of the series; use `composition` for what a given sample actually is.
+
 **`host_system` is a routing key, not an identity.** The same element set can
 hold several structures: `Fe-O` covers spinel Fe3O4 and corundum Fe2O3, `O-Ti`
 covers rutile, anatase, corundum, rocksalt and Magneli phases. Keying an
@@ -411,8 +453,8 @@ decided at:
 | `is_authoritative` | false when a finer-grained record supersedes this one |
 | `n_prototypes_below` | how many distinct prototypes the compositions under this host resolve to; >1 means the host label is not a structure |
 
-Current split: **105 hosts decided at host level, 44 at composition level, 1
-needing the sample**. By samples: 19,085 / 14,013 / 88.
+Current split: **3,101 hosts decided at host level, 44 at composition level,
+503 needing the sample**. By samples: 32,903 / 14,013 / 5,111.
 
 `df_annotated_samples.parquet` carries `assignment_id` (the record that actually
 decided that sample), `host_assignment_id` (its grouping), and `determined_at`,
@@ -424,8 +466,8 @@ composition reads `sample_required` rather than being forced to an answer.
 
 ### Splitting mixed hosts by stoichiometry
 
-47 hosts were flagged `is_mixed` -- one label standing over several real
-structures, covering 14,294 samples. Most of them separate on composition alone:
+548 hosts are flagged `is_mixed` -- one label standing over several real
+structures. The largest separate on composition alone and have a rule:
 Ca3Co4O9 and Ca3Co2O6 differ by their Co:Ca ratio, FeSi2 and FeSi by Si:Fe,
 Bi2Te3 and BiTe by Bi:Te, SrTiO3 and Sr2TiO4 by Sr:Ti.
 
@@ -443,10 +485,13 @@ This is inference from composition, not measurement, so
 `composition + llm_materials_knowledge`. It narrows what needs a paper; it does
 not replace one.
 
-Result: samples needing a composition-level split fall from 14,294 to 73, and
-the family shards go from 56 to 81 -- structures that were previously hidden
-inside a mixed host now stand on their own (`ruddlesden_popper` 1,079 samples,
-`filled_skutterudite` 669, `magneli_phase`, `brownmillerite`, `corundum`).
+Rules must count substituted elements on the site they occupy: SrTi0.8Nb0.2O3
+has Sr:Ti = 1.25 but is a perovskite, not a Ruddlesden-Popper phase.
+
+Result: 5,928 compositions carry their own prototype, so structures that would
+be hidden inside a mixed host stand on their own (`ruddlesden_popper` 1,190
+samples, `filled_skutterudite` 2,049, `magneli_phase`, `brownmillerite`,
+`corundum`). 5,096 samples sit under a mixed host that has no rule yet.
 
 Two rules were wrong on the first pass and are worth knowing about. `Bi-Ca-Co-O`
 came out backwards because Bi occupies the rocksalt block, so the Co:Ca
@@ -594,7 +639,7 @@ matters and links the specific papers that would settle each:
 
 ```bash
 python scripts/build_review_queue.py           # top 40 into validation/needs_review.md
-python scripts/build_review_queue.py --top 71  # all of them
+python scripts/build_review_queue.py --top 1663  # all of them
 ```
 
 A host is queued when it is mixed, when confidence is low or medium, when a
@@ -602,8 +647,8 @@ transition temperature came from a taxonomy default rather than a paper, when
 the structure reference could not separate two polymorphs, or when a reference
 or taxonomy disagreement was recorded.
 
-Currently **71 of 150 hosts, covering 19,725 samples**. The dominant reason is
-`MIXED` (47 hosts) — one label standing over several real structures. For those
+Currently **1,663 of 3,648 hosts, covering 20,639 samples**. Many are `MIXED` —
+one label standing over several real structures. For those
 the report lists each competing composition separately with the papers reporting
 it, so the split can be made by reading rather than guessing.
 
@@ -649,7 +694,7 @@ Te, i.e. PbTe with a little Se rather than a pseudobinary alloy.
 So the host system is a **routing key, not a parent compound**. Rather than
 move the threshold, `generate_annotation_data.py` detects the axis: for every
 pair of same-group elements in a host it measures x = A/(A+B) across the host's
-compositions and reports the spread. **175 host systems are solid-solution
+compositions and reports the spread. **375 host systems are solid-solution
 series** — `Bi-Sb-Te` (Bi/(Bi+Sb) 0.13–0.90 over 537 compositions), `Mg-Si-Sn`,
 `Hf-Ni-Sn-Zr`, `Ge-Si`, `Pb-Se-Te` among them. For those, the parent compound is
 assigned per composition in stage 3, not per host, and the role is recorded as
