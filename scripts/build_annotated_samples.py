@@ -26,6 +26,8 @@ import re
 
 import pandas as pd
 
+from group_host_formulas import grouped_labels
+
 _P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANN = os.path.join(_P, 'data', 'annotated') + os.sep
 LEDGER = ANN + 'annotations/family_assignments.jsonl'
@@ -363,6 +365,10 @@ def main():
             'chunk': rec.get('chunk'),
         })
     dfc = add_host_formulas(pd.DataFrame(rows), comp)
+    # Same label with mixed sites bracketed: (Bi,Sb)2Te3 for Bi0.5Sb1.5Te3.
+    grouped = grouped_labels(dfc, led)
+    dfc.insert(dfc.columns.get_loc('host_formula') + 1, 'host_formula_grouped',
+               [grouped[k][0] for k in zip(dfc.host_system, dfc.prototype_id)])
     dfc.to_parquet(ANN + 'df_annotated_compositions.parquet', index=False, engine='pyarrow')
     n_t = int(dfc.tedl_id.notna().sum())
     n_ex = int((dfc.tedl_match == 'host+spacegroup').sum())
