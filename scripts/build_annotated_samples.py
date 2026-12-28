@@ -30,6 +30,7 @@ _P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ANN = os.path.join(_P, 'data', 'annotated') + os.sep
 LEDGER = ANN + 'annotations/family_assignments.jsonl'
 TAX = ANN + 'taxonomy/prototypes_seed_v3.json'
+PROPOSED = ANN + 'taxonomy/prototypes_proposed.jsonl'
 COMPS = ANN + 'input/df_compositions.parquet'
 SAMPLES = os.path.join(_P, 'data', 'processed', 'df_samples.parquet')
 
@@ -247,7 +248,10 @@ def main():
                                   getattr(r, 'determined_at', 'composition'))
                   for r in d.itertuples()}
         print(f'Composition-level splits available for {len(splits)} compositions')
-    tax = {p['id']: p for p in json.load(open(TAX))['prototypes']}
+    # Proposed prototypes are in use before review, so they need names too. A
+    # seed entry wins where both exist.
+    tax = {p['id']: p for p in (json.loads(l) for l in open(PROPOSED) if l.strip())}
+    tax.update({p['id']: p for p in json.load(open(TAX))['prototypes']})
     print(f'Ledger: {len(led)} host systems annotated')
 
     comp_all = pd.read_parquet(COMPS)

@@ -79,7 +79,13 @@ def main():
             if hs not in known_hosts:
                 tax_errors.append(f'prototype "{p["id"]}": example_host_system '
                                   f'"{hs}" is not in the input table')
-    proposed_ids = {r['id'] for _, r in read_jsonl(PROPOSED) if 'id' in r}
+    proposed = [r for _, r in read_jsonl(PROPOSED) if 'id' in r]
+    for p in proposed:
+        c = p.get('structural_class')
+        if c not in classes:
+            tax_errors.append(f'proposed prototype "{p["id"]}": unknown '
+                              f'structural_class "{c}"')
+    proposed_ids = {r['id'] for r in proposed}
     valid_ids = seed_ids | proposed_ids
 
     records = read_jsonl(LEDGER)
