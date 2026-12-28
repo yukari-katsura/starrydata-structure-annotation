@@ -404,6 +404,7 @@ sample, shard and CSV tables also carry:
 | column | meaning |
 |---|---|
 | `host_formula` | most-measured dopant-free Starrydata composition for this host system + prototype (`Co-Sb` -> `CoSb3`). Filled for every row |
+| `host_formula_grouped` | `host_formula` with elements that share a site in brackets (`Bi0.5Sb1.5Te3` -> `(Bi,Sb)2Te3`). Unchanged where no site grouping was made, so some names keep decimals (`MnSi1.73`). Rules and review sheet: `scripts/group_host_formulas.py` |
 | `host_formula_source` | `undoped_composition`, or `dopants_removed` where every composition is doped and minor elements were stripped from the most-measured one; the latter can be off-stoichiometric |
 | `mp_formula` | Materials Project formula of `mp_id`; empty where there is no `mp_id` |
 | `mp_id_status` | how `mp_id` relates to the row; see below. Empty where the host has no `mp_id` and the row keeps the host's prototype |
